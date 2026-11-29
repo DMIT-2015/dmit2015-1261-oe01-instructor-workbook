@@ -6,9 +6,11 @@ import jakarta.annotation.PostConstruct;
 import jakarta.faces.view.ViewScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
+import jakarta.ws.rs.WebApplicationException;
 import lombok.Getter;
 import lombok.Setter;
 import net.datafaker.Faker;
+import org.omnifaces.util.Faces;
 import org.omnifaces.util.Messages;
 import org.primefaces.PrimeFaces;
 
@@ -60,10 +62,27 @@ public class TodoItemDtoCrudView implements Serializable {
      * <f:event type="postInvokeAction" listener="#{currentBeanView.init}" />
      * </f:metadata>
      */
-    @PostConstruct
+//    @PostConstruct
     public void init() {
         try {
             todoItemDtos = todoItemDtoService.getAllTodoItemDtos();
+        } catch (WebApplicationException e) {
+            int status = e.getResponse().getStatus();
+
+            if (status == 401) {
+                // Access token is unusable: clear session and return to login.
+                Messages.addFlashGlobalWarn("Your session has expired. Please log in again.");
+                Faces.invalidateSession();
+                Faces.redirect("login.xhtml");
+
+            } else if (status == 403) {
+                // Keep the valid session and display the access-denied message.
+                Messages.addGlobalError("Access denied. You do not have permission.");
+
+            } else {
+                Messages.addGlobalError("REST API error: HTTP {0}", status);
+            }
+
         } catch (Exception e) {
             Messages.addGlobalError("Error getting todoItemDtos %s", e.getMessage());
         }
